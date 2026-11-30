@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Detect mask use in images, videos, and a local webcam with YOLOv8.">
+  <title>MaskScope | Face Mask Detection</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script defer src="{{ url_for('static', filename='js/script.js') }}"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="{{ url_for('index') }}"><span class="mark" aria-hidden="true"></span>MaskScope</a>
+      <span class="engine-label">YOLOv8 detection</span>
+    </div>
+  </header>
+  <main class="shell">
+    <section class="intro" aria-labelledby="page-title">
+      <h1 id="page-title">Face mask detection</h1>
+      <p>Analyze an image, a video, or your webcam for correct mask use.</p>
+    </section>
+
+    {% set active = 'video' if video or request.args.get('mode') == 'video' else 'image' %}
+    {% with messages = get_flashed_messages() %}
+      {% if messages %}
+        <div class="messages" role="alert">
+          {% for message in messages %}
+            <p class="flash-message">{{ message }}</p>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <div class="workbench">
+      <div class="tabs" role="tablist" aria-label="Detection input">
+        {% for mode, title in [('image', 'Image'), ('video', 'Video'), ('webcam', 'Webcam')] %}
+          <button type="button" role="tab" id="tab-{{ mode }}" aria-controls="panel-{{ mode }}"
+                  aria-selected="{{ 'true' if mode == active else 'false' }}" tabindex="{{ '0' if mode == active else '-1' }}">{{ title }}</button>
+        {% endfor %}
+      </div>
+      {% for mode, title, result, formats, accept in [
+        ('image', 'Image', image, 'JPG, JPEG, PNG, WEBP, BMP', '.jpg,.jpeg,.png,.webp,.bmp'),
+        ('video', 'Video', video, 'MP4, AVI, MOV, MKV', '.mp4,.avi,.mov,.mkv')
+      ] %}
+        <section class="panel" id="panel-{{ mode }}" role="tabpanel" aria-labelledby="tab-{{ mode }}" {% if mode != active %}hidden{% endif %}>
+          <form class="controls" action="{{ url_for('detect_' ~ mode) }}" method="post" enctype="multipart/form-data" data-upload>
+            <h2>Select {{ 'an image' if mode == 'image' else 'a video' }}</h2>
+            <p class="muted" id="{{ mode }}-formats">{{ formats }}</p>
+            <label class="dropzone" data-drop>
+              <span class="upload-symbol" aria-hidden="true">+</span>
+              <span><strong>Browse files</strong> or drop a file here</span>
+              <input type="file" name="file" accept="{{ accept }}" aria-describedby="{{ mode }}-formats" required>
+            </label>
+            <p class="filename" data-filename aria-live="polite"></p>
+            <div class="actions">
+              <button class="primary" type="submit">Run detection</button>
+              <button class="secondary" type="reset" data-clear hidden>Clear</button>
+            </div>
+            <p class="status" data-status role="status"></p>
+          </form>
+          <section class="viewer" aria-labelledby="{{ mode }}-view-title">
+            <div class="viewer-heading">
+              <h2 id="{{ mode }}-view-title" data-view-title>{{ 'Detection result' if result else 'Preview' }}</h2>
+              {% if result %}
+                <a class="download" href="{{ url_for('download', filename=result.split('/')[-1]) }}">Download {{ mode }}</a>
+              {% endif %}
+            </div>
+            <div class="canvas">
+              <div class="placeholder" data-placeholder {% if result %}hidden{% endif %}>
+                <span class="reticle" aria-hidden="true"></span>
+                <p>Choose {{ 'an image' if mode == 'image' else 'a video' }} to preview it here.</p>
+              </div>
+              {% if result %}
+                {% if mode == 'image' %}
+                  <img data-result src="{{ url_for('static', filename=result) }}" alt="Image annotated with mask detections">
+                {% else %}
+                  <video data-result controls playsinline src="{{ url_for('static', filename=result) }}" aria-label="Video annotated with mask detections"></video>
+                {% endif %}
+              {% endif %}
+              {% if mode == 'image' %}
+                <img data-preview alt="Selected image preview" hidden>
+              {% else %}
+                <video data-preview controls playsinline aria-label="Selected video preview" hidden></video>
+              {% endif %}
+            </div>
+          </section>
+        </section>
+      {% endfor %}
+      <section class="panel" id="panel-webcam" role="tabpanel" aria-labelledby="tab-webcam" hidden>
+        <div class="controls">
+          <h2>Live webcam</h2>
+          <p class="muted">Uses the camera connected to the computer running MaskScope.</p>
+          <div class="actions">
+            <button class="primary" type="button" id="camera-start">Start camera</button>
+            <button class="secondary" type="button" id="camera-stop" hidden>Stop camera</button>
+          </div>
+          <p class="status" id="camera-status" role="status"></p>
+        </div>
+        <section class="viewer" aria-labelledby="camera-view-title">
+          <div class="viewer-heading"><h2 id="camera-view-title">Live feed</h2></div>
+          <div class="canvas">
+            <div class="placeholder" id="camera-placeholder">
+              <span class="reticle" aria-hidden="true"></span>
+              <p>Start the camera to see live detections.</p>
+            </div>
+            <img id="camera-stream" data-url="{{ url_for('video_feed') }}" alt="Live camera with mask detections" hidden>
+          </div>
+        </section>
+      </section>
+    </div>
+
+    <ul class="legend" aria-label="Detection classes">
+      <li>Mask worn correctly</li>
+      <li>Mask worn incorrectly</li>
+      <li>No mask</li>
+    </ul>
+  </main>
+  <footer class="shell footer">
+    Original detection project by <a href="https://github.com/sahityapatell/FaceMaskDetection">Sahitya Patel</a>
+  </footer>
+</body>
+</html>
