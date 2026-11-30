@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 
 from ultralytics import YOLO
-
+#-------------------------------------------------------------------------------------------
 
 def main():
     parser = argparse.ArgumentParser(description="Train the YOLOv8 face mask detector.")
